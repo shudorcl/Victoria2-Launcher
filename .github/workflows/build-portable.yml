@@ -52,7 +52,17 @@ jobs:
 
           New-Item -ItemType Directory -Force -Path $stage | Out-Null
           Copy-Item "src-tauri/target/release/vic2-launcher.exe" $stage
-          Copy-Item "src-tauri/target/release/WebView2Loader.dll" $stage
+
+          $loaderPath = "src-tauri/target/release/WebView2Loader.dll"
+          if (-not (Test-Path $loaderPath)) {
+            $loader = Get-ChildItem -Path "src-tauri/target/release/build" -Recurse -Filter "WebView2Loader.dll" -File |
+              Where-Object { $_.FullName -match "\\out\\x64\\WebView2Loader\.dll$" } |
+              Select-Object -First 1
+            if ($loader) {
+              $loaderPath = $loader.FullName
+            }
+          }
+          Copy-Item $loaderPath $stage
 
           if (-not (Test-Path (Join-Path $stage "vic2-launcher.exe"))) {
             throw "Release executable was not produced."
