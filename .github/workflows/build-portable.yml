@@ -1,0 +1,78 @@
+name: Build portable Windows release
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-portable:
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Build Tauri executable
+        run: cargo build --release --manifest-path src-tauri/Cargo.toml --features custom-protocol
+        env:
+          CARGO_TERM_COLOR: always
+
+      - name: Package portable archive
+        shell: pwsh
+        run: |
+          $stage = Join-Path $env:RUNNER_TEMP "vic2-launcher-portable"
+          $archive = Join-Path $env:GITHUB_WORKSPACE "vic2-launcher-portable-windows-x64.zip"
+
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "src-tauri/target/release/vic2-launcher.exe" $stage
+          Copy-Item "src-tauri/target/release/WebView2Loader.dll" $stage
+
+          if (-not (Test-Path (Join-Path $stage "vic2-launcher.exe"))) {
+            throw "Release executable was not produced."
+          }
+          if (-not (Test-Path (Join-Path $stage "WebView2Loader.dll"))) {
+            throw "WebView2Loader.dll was not produced."
+          }
+
+          Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $archive -Force
+
+      - name: Upload portable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vic2-launcher-portable-windows-x64
+          path: vic2-launcher-portable-windows-x64.zip
+          if-no-files-found: error
+
+      - name: Attach portable archive to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: vic2-launcher-portable-windows-x64.zip
+          generate_release_notes: true
