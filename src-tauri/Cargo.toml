@@ -1,6 +1,6 @@
 [package]
 name = "vic2-launcher"
-version = "0.1.1"
+version = "0.1.2"
 description = "A modern Victoria II mod organizer"
 authors = ["Vic2 Launcher"]
 edition = "2021"

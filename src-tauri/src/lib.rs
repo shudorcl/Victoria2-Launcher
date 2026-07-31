@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, HashSet};
 use std::fs;
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
@@ -315,21 +316,18 @@ fn quote_command_argument(value: &str) -> String {
     }
 }
 
-#[tauri::command]
-fn scan_mods(game_root: String, locale: Option<String>) -> Result<Vec<ModRecord>, String> {
-    let locale = locale.unwrap_or_else(default_locale);
-    let root = PathBuf::from(game_root.trim());
+fn scan_mods_from_root(root: &Path, locale: &str) -> Result<Vec<ModRecord>, String> {
     let mod_root = root.join("mod");
     if !root.join("v2game.exe").is_file() {
         let executable = root.join("v2game.exe");
-        return Err(if is_zh(&locale) {
+        return Err(if is_zh(locale) {
             format!("找不到游戏程序: {}", executable.display())
         } else {
             format!("Game executable not found: {}", executable.display())
         });
     }
     if !mod_root.is_dir() {
-        return Err(if is_zh(&locale) {
+        return Err(if is_zh(locale) {
             format!("找不到模组目录: {}", mod_root.display())
         } else {
             format!("Mod directory not found: {}", mod_root.display())
@@ -337,7 +335,7 @@ fn scan_mods(game_root: String, locale: Option<String>) -> Result<Vec<ModRecord>
     }
     let mut mods = Vec::new();
     let entries = fs::read_dir(&mod_root).map_err(|error| {
-        if is_zh(&locale) {
+        if is_zh(locale) {
             format!("读取模组目录失败: {error}")
         } else {
             format!("Could not read the mod directory: {error}")
@@ -357,6 +355,95 @@ fn scan_mods(game_root: String, locale: Option<String>) -> Result<Vec<ModRecord>
     }
     mods.sort_by(|left, right| left.name.to_lowercase().cmp(&right.name.to_lowercase()));
     Ok(mods)
+}
+
+#[tauri::command]
+fn scan_mods(game_root: String, locale: Option<String>) -> Result<Vec<ModRecord>, String> {
+    let locale = locale.unwrap_or_else(default_locale);
+    let root = PathBuf::from(game_root.trim());
+    scan_mods_from_root(&root, &locale)
+}
+
+fn dependency_key(value: &str) -> String {
+    value.trim().trim_matches('"').to_lowercase()
+}
+
+fn path_key(value: &str) -> String {
+    value.replace('\\', "/").to_lowercase()
+}
+
+fn visit_mod_for_launch(
+    descriptor: &str,
+    by_path: &HashMap<String, &ModRecord>,
+    by_name: &HashMap<String, Option<&ModRecord>>,
+    visiting: &mut HashSet<String>,
+    visited: &mut HashSet<String>,
+    ordered: &mut Vec<String>,
+) {
+    let descriptor_key = path_key(descriptor);
+    if visited.contains(&descriptor_key) || !visiting.insert(descriptor_key.clone()) {
+        return;
+    }
+
+    if let Some(mod_record) = by_path.get(&descriptor_key) {
+        for dependency in &mod_record.dependencies {
+            if let Some(Some(dependency_mod)) = by_name.get(&dependency_key(dependency)) {
+                visit_mod_for_launch(
+                    &dependency_mod.descriptor_path,
+                    by_path,
+                    by_name,
+                    visiting,
+                    visited,
+                    ordered,
+                );
+            }
+        }
+        ordered.push(mod_record.descriptor_path.clone());
+    } else {
+        ordered.push(descriptor.to_string());
+    }
+
+    visiting.remove(&descriptor_key);
+    visited.insert(descriptor_key);
+}
+
+fn resolve_mod_paths_from_records(mods: &[ModRecord], requested: &[String]) -> Vec<String> {
+    let mut by_path = HashMap::new();
+    let mut by_name: HashMap<String, Option<&ModRecord>> = HashMap::new();
+    for mod_record in mods {
+        by_path.insert(path_key(&mod_record.descriptor_path), mod_record);
+        let name_key = dependency_key(&mod_record.name);
+        if name_key.is_empty() {
+            continue;
+        }
+        if let Some(existing) = by_name.get_mut(&name_key) {
+            *existing = None;
+        } else {
+            by_name.insert(name_key, Some(mod_record));
+        }
+    }
+
+    let mut visiting = HashSet::new();
+    let mut visited = HashSet::new();
+    let mut ordered = Vec::new();
+    for descriptor in requested {
+        visit_mod_for_launch(
+            descriptor,
+            &by_path,
+            &by_name,
+            &mut visiting,
+            &mut visited,
+            &mut ordered,
+        );
+    }
+    ordered
+}
+
+fn resolve_mod_paths(root: &Path, requested: &[String]) -> Vec<String> {
+    match scan_mods_from_root(root, "en") {
+        Ok(mods) => resolve_mod_paths_from_records(&mods, requested),
+        Err(_) => requested.to_vec(),
+    }
 }
 
 // Victoria II parses the raw command line and expects the -mod value to stay
@@ -389,8 +476,8 @@ fn launch_game(app: AppHandle, request: LaunchRequest) -> Result<u32, String> {
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
-    let mod_arguments: Vec<String> = request
-        .mod_paths
+    let resolved_mod_paths = resolve_mod_paths(&root, &request.mod_paths);
+    let mod_arguments: Vec<String> = resolved_mod_paths
         .into_iter()
         .map(|descriptor| format!("-mod={}", mod_argument_path(&root, Path::new(&descriptor))))
         .collect();
@@ -437,6 +524,18 @@ pub fn run() {
 mod tests {
     use super::*;
 
+    fn test_mod(id: &str, name: &str, descriptor_path: &str, dependencies: &[&str]) -> ModRecord {
+        ModRecord {
+            id: id.to_string(),
+            name: name.to_string(),
+            descriptor_path: descriptor_path.to_string(),
+            content_path: String::new(),
+            dependencies: dependencies.iter().map(|value| value.to_string()).collect(),
+            user_dir: None,
+            version: None,
+        }
+    }
+
     #[test]
     fn field_value_ignores_comments_after_quoted_values() {
         let content = r#"name = "A House Divergent" # display name
@@ -460,6 +559,57 @@ user_dir = "DVG" # profile folder
         let root = Path::new(r"D:\Vic3.04CN");
         let descriptor = Path::new(r"D:/Vic3.04CN/mod/My Test.mod");
         assert_eq!(mod_argument_path(root, descriptor), "mod/My Test.mod");
+    }
+
+    #[test]
+    fn resolver_places_transitive_dependencies_before_requested_mods() {
+        let base = test_mod("base", "Base Mod", "D:/Vic2/mod/base.mod", &[]);
+        let addon = test_mod("addon", "Addon Mod", "D:/Vic2/mod/addon.mod", &["Base Mod"]);
+        let total = test_mod(
+            "total",
+            "Total Conversion",
+            "D:/Vic2/mod/total.mod",
+            &["Addon Mod"],
+        );
+        let requested = vec![total.descriptor_path.clone()];
+
+        assert_eq!(
+            resolve_mod_paths_from_records(&[base, addon, total], &requested),
+            vec![
+                "D:/Vic2/mod/base.mod",
+                "D:/Vic2/mod/addon.mod",
+                "D:/Vic2/mod/total.mod"
+            ]
+        );
+    }
+
+    #[test]
+    fn resolver_keeps_shared_dependencies_once_and_preserves_root_order() {
+        let base = test_mod("base", "Base Mod", "D:/Vic2/mod/base.mod", &[]);
+        let left = test_mod("left", "Left Mod", "D:/Vic2/mod/left.mod", &["Base Mod"]);
+        let right = test_mod("right", "Right Mod", "D:/Vic2/mod/right.mod", &["Base Mod"]);
+        let requested = vec![right.descriptor_path.clone(), left.descriptor_path.clone()];
+
+        assert_eq!(
+            resolve_mod_paths_from_records(&[base, left, right], &requested),
+            vec![
+                "D:/Vic2/mod/base.mod",
+                "D:/Vic2/mod/right.mod",
+                "D:/Vic2/mod/left.mod"
+            ]
+        );
+    }
+
+    #[test]
+    fn resolver_handles_cycles_without_duplicate_paths() {
+        let left = test_mod("left", "Left Mod", "D:/Vic2/mod/left.mod", &["Right Mod"]);
+        let right = test_mod("right", "Right Mod", "D:/Vic2/mod/right.mod", &["Left Mod"]);
+        let requested = vec![left.descriptor_path.clone()];
+        let resolved = resolve_mod_paths_from_records(&[left, right], &requested);
+
+        assert_eq!(resolved.len(), 2);
+        assert!(resolved.contains(&"D:/Vic2/mod/left.mod".to_string()));
+        assert!(resolved.contains(&"D:/Vic2/mod/right.mod".to_string()));
     }
 
     #[test]

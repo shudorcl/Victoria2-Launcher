@@ -49,6 +49,19 @@ export type Messages = {
   dragToReorder: string;
   waitingDescriptor: string;
   dependencies: (count: number) => string;
+  showDependencies: (count: number) => string;
+  hideDependencies: string;
+  dependencyEnabled: string;
+  dependencyDisabled: string;
+  dependencyAvailable: string;
+  dependencyMissing: string;
+  dependencyCycle: string;
+  dependencyWarningTitle: string;
+  dependencyWarningDescription: string;
+  dependencyRelation: (dependent: string, dependency: string) => string;
+  dependencyContinue: string;
+  dependencyCancel: string;
+  closeDependencyWarning: string;
   toggleMod: string;
   openModMenu: string;
   removeFromPlayset: string;
@@ -107,6 +120,19 @@ const messages: Record<Locale, Messages> = {
     dragToReorder: "Drag to change load order",
     waitingDescriptor: "Waiting for mod descriptor scan",
     dependencies: (count) => `${count} dependenc${count === 1 ? "y" : "ies"}`,
+    showDependencies: (count) => `Show ${count} dependenc${count === 1 ? "y" : "ies"}`,
+    hideDependencies: "Hide dependencies",
+    dependencyEnabled: "Enabled",
+    dependencyDisabled: "Disabled",
+    dependencyAvailable: "Available, not in playset",
+    dependencyMissing: "Missing",
+    dependencyCycle: "Cycle detected",
+    dependencyWarningTitle: "Mod dependencies detected",
+    dependencyWarningDescription: "Review these dependency relationships before launching. Continue with the current loadout?",
+    dependencyRelation: (dependent, dependency) => `${dependent} depends on ${dependency}`,
+    dependencyContinue: "Continue launch",
+    dependencyCancel: "Cancel",
+    closeDependencyWarning: "Close dependency warning",
     toggleMod: "Enable or disable mod",
     openModMenu: "Open mod actions",
     removeFromPlayset: "Remove from playset",
@@ -163,6 +189,19 @@ const messages: Record<Locale, Messages> = {
     dragToReorder: "拖拽调整顺序",
     waitingDescriptor: "等待扫描模组描述文件",
     dependencies: (count) => `依赖 ${count} 个模组`,
+    showDependencies: (count) => `展开 ${count} 个依赖关系`,
+    hideDependencies: "收起依赖关系",
+    dependencyEnabled: "已启用",
+    dependencyDisabled: "已禁用",
+    dependencyAvailable: "已安装，未加入播放集",
+    dependencyMissing: "未找到",
+    dependencyCycle: "检测到循环依赖",
+    dependencyWarningTitle: "检测到模组依赖关系",
+    dependencyWarningDescription: "启动前请确认以下依赖关系。是否继续使用当前模组组合启动？",
+    dependencyRelation: (dependent, dependency) => `${dependent} 依赖 ${dependency}`,
+    dependencyContinue: "继续启动",
+    dependencyCancel: "取消",
+    closeDependencyWarning: "关闭依赖提醒",
     toggleMod: "启用或禁用模组",
     openModMenu: "打开模组操作菜单",
     removeFromPlayset: "从播放集删除",

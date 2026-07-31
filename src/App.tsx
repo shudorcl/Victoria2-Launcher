@@ -27,9 +27,11 @@ import {
 } from "lucide-react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useEffect, useMemo, useRef, useState } from "react";
+import DependencyWarningDialog from "./components/DependencyWarningDialog";
 import ActionMenu from "./components/ActionMenu";
 import SortableMod from "./components/SortableMod";
 import { getMessages, Messages } from "./i18n";
+import { collectDependencyRelations, dependencyTreeFor, type DependencyRelation } from "./lib/dependencies";
 import { detectGameRoot, launchGame, loadLauncherState, saveLauncherState, scanMods } from "./lib/tauri";
 import { emptyState, LauncherState, Locale, ModRecord, Playset, PlaysetEntry } from "./types";
 
@@ -62,6 +64,7 @@ function App() {
   const [isLoading, setIsLoading] = useState(true);
   const [isScanning, setIsScanning] = useState(false);
   const [isLaunching, setIsLaunching] = useState(false);
+  const [dependencyWarning, setDependencyWarning] = useState<DependencyRelation[] | null>(null);
   const [notice, setNotice] = useState("Ready");
   const scanRequestRef = useRef(0);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
@@ -76,6 +79,13 @@ function App() {
       .map((entry) => ({ entry, mod: state.mods.find((mod) => mod.id === entry.modId) }))
       .filter((item): item is { entry: PlaysetEntry; mod: ModRecord } => Boolean(item.mod));
   }, [activePlayset, state.mods]);
+
+  const activeDependencyTrees = useMemo(() => {
+    if (!activePlayset) return new Map<string, ReturnType<typeof dependencyTreeFor>>();
+    return new Map(
+      activeMods.map(({ mod }) => [mod.id, dependencyTreeFor(mod, state.mods, activePlayset.entries)]),
+    );
+  }, [activeMods, activePlayset, state.mods]);
 
   const availableMods = useMemo(() => {
     const activeIds = new Set(activePlayset?.entries.map((entry) => entry.modId));
@@ -214,7 +224,21 @@ function App() {
     }
   }
 
-  async function handleLaunch() {
+  function handleLaunch() {
+    if (!activePlayset || !activeGameRoot.trim()) {
+      setNotice(copy.selectPlaysetAndRoot);
+      return;
+    }
+    const enabledMods = activeMods.filter(({ entry }) => entry.enabled).map(({ mod }) => mod);
+    const relations = collectDependencyRelations(enabledMods, state.mods, activePlayset.entries);
+    if (relations.length > 0) {
+      setDependencyWarning(relations);
+      return;
+    }
+    void launchCurrentLoadout();
+  }
+
+  async function launchCurrentLoadout() {
     if (!activePlayset || !activeGameRoot.trim()) {
       setNotice(copy.selectPlaysetAndRoot);
       return;
@@ -405,7 +429,7 @@ function App() {
           <div className="sidebar-footer">
             <button className="footer-link"><Settings2 size={17} />{copy.launcherSettings}</button>
             <button className="footer-link"><CircleHelp size={17} />{copy.help}</button>
-            <span className="build-number">BUILD 0.1.1 · LOCAL FIRST</span>
+            <span className="build-number">BUILD 0.1.2 · LOCAL FIRST</span>
           </div>
         </aside>
 
@@ -416,7 +440,7 @@ function App() {
               <h1>{activePlayset ? playsetName(activePlayset, copy) : copy.noPlayset}</h1>
               <p>{activePlayset ? playsetDescription(activePlayset, copy) : ""}</p>
             </div>
-            <button className="launch-button" onClick={() => void handleLaunch()} disabled={isLaunching}>
+            <button className="launch-button" onClick={handleLaunch} disabled={isLaunching}>
               {isLaunching ? <LoaderCircle className="spin" size={19} /> : <Rocket size={19} />}
               {isLaunching ? copy.launchingButton : copy.launchGame}
             </button>
@@ -435,7 +459,7 @@ function App() {
               <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
                 <SortableContext items={activeMods.map(({ mod }) => mod.id)} strategy={verticalListSortingStrategy}>
                   <div className="mod-list">
-                    {activeMods.length === 0 ? <div className="empty-card"><Layers3 size={28} /><strong>{copy.emptyPlaysetTitle}</strong><span>{copy.emptyPlaysetDescription}</span></div> : activeMods.map(({ mod, entry }) => <SortableMod key={mod.id} mod={mod} entry={entry} copy={copy} onToggle={() => toggleMod(mod.id)} onRemove={() => removeMod(mod.id)} />)}
+                    {activeMods.length === 0 ? <div className="empty-card"><Layers3 size={28} /><strong>{copy.emptyPlaysetTitle}</strong><span>{copy.emptyPlaysetDescription}</span></div> : activeMods.map(({ mod, entry }) => <SortableMod key={mod.id} mod={mod} entry={entry} dependencyNodes={activeDependencyTrees.get(mod.id) ?? []} copy={copy} onToggle={() => toggleMod(mod.id)} onRemove={() => removeMod(mod.id)} />)}
                   </div>
                 </SortableContext>
               </DndContext>
@@ -445,12 +469,23 @@ function App() {
               <div className="section-heading library-heading"><div><span className="section-label">MOD LIBRARY</span><h2>{copy.modLibrary} <em>{state.mods.length}</em></h2></div><Library size={19} /></div>
               <label className="search-box"><Search size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={copy.searchMods} /></label>
               <div className="library-list">
-                {availableMods.length === 0 ? <div className="library-empty"><Library size={24} /><span>{state.mods.length === 0 ? copy.scanToShowMods : copy.noAvailableMods}</span></div> : availableMods.map((mod) => <div className="library-item" key={mod.id}><div className="library-art"><PuzzleGlyph /></div><div className="library-copy"><strong>{mod.name}</strong><span>{mod.version ? copy.version(mod.version) : copy.localMod}</span></div><button className="add-button" onClick={() => addMod(mod)}><Plus size={17} /></button></div>)}
+                {availableMods.length === 0 ? <div className="library-empty"><Library size={24} /><span>{state.mods.length === 0 ? copy.scanToShowMods : copy.noAvailableMods}</span></div> : availableMods.map((mod) => <div className="library-item" key={mod.id}><div className="library-art"><PuzzleGlyph /></div><div className="library-copy"><strong>{mod.name}</strong><span>{mod.version ? copy.version(mod.version) : copy.localMod}</span>{mod.dependencies.length > 0 && <span className="dependency-note">{copy.dependencies(mod.dependencies.length)}</span>}</div><button className="add-button" onClick={() => addMod(mod)}><Plus size={17} /></button></div>)}
               </div>
             </aside>
           </div>
           <div className="statusbar"><span>{notice}</span><span>{copy.statusSummary(activeMods.filter(({ entry }) => entry.enabled).length, activeMods.length)}</span></div>
         </main>
+        {dependencyWarning && (
+          <DependencyWarningDialog
+            relations={dependencyWarning}
+            copy={copy}
+            onCancel={() => setDependencyWarning(null)}
+            onContinue={() => {
+              setDependencyWarning(null);
+              void launchCurrentLoadout();
+            }}
+          />
+        )}
       </div>
     </div>
   );
