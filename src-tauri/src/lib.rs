@@ -1,3 +1,4 @@
+use encoding_rs::{GBK, UTF_16BE, UTF_16LE, WINDOWS_1252};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -249,9 +250,43 @@ fn dependency_values(content: &str) -> Vec<String> {
         .collect()
 }
 
+fn decode_mod_descriptor(bytes: &[u8]) -> String {
+    if bytes.starts_with(&[0xFF, 0xFE]) {
+        return UTF_16LE
+            .decode_without_bom_handling(&bytes[2..])
+            .0
+            .into_owned();
+    }
+    if bytes.starts_with(&[0xFE, 0xFF]) {
+        return UTF_16BE
+            .decode_without_bom_handling(&bytes[2..])
+            .0
+            .into_owned();
+    }
+    if bytes.starts_with(&[0xEF, 0xBB, 0xBF]) {
+        return String::from_utf8_lossy(&bytes[3..]).into_owned();
+    }
+    if let Ok(content) = std::str::from_utf8(bytes) {
+        return content.to_string();
+    }
+
+    // Older Chinese installations commonly save .mod files as CP936/GBK.
+    let (content, had_errors) = GBK.decode_without_bom_handling(bytes);
+    if !had_errors {
+        return content.into_owned();
+    }
+
+    // Keep descriptors with a different legacy code page readable as well.
+    WINDOWS_1252
+        .decode_without_bom_handling(bytes)
+        .0
+        .into_owned()
+}
+
 fn parse_mod_descriptor(descriptor: &Path, mod_root: &Path) -> Result<ModRecord, String> {
-    let content = fs::read_to_string(descriptor)
+    let bytes = fs::read(descriptor)
         .map_err(|error| format!("读取模组描述文件失败 {}: {error}", descriptor.display()))?;
+    let content = decode_mod_descriptor(&bytes);
     let name = field_value(&content, "name")
         .filter(|value| !value.is_empty())
         .unwrap_or_else(|| {
@@ -552,6 +587,28 @@ user_dir = "DVG" # profile folder
             Some("mod/a house divergent")
         );
         assert_eq!(field_value(content, "user_dir").as_deref(), Some("DVG"));
+    }
+
+    #[test]
+    fn decodes_gbk_mod_names() {
+        let bytes = b"name = \"\xB0\xA2\xBB\xF9\xCC\xB9\xC4\xE1\xD1\xC7\xB5\xC4\xBC\xCC\xB3\xD0\xD5\xDF\"\r\n";
+        let content = decode_mod_descriptor(bytes);
+
+        assert_eq!(
+            field_value(&content, "name").as_deref(),
+            Some("\u{963F}\u{57FA}\u{5766}\u{5C3C}\u{4E9A}\u{7684}\u{7EE7}\u{627F}\u{8005}")
+        );
+    }
+
+    #[test]
+    fn decodes_windows_1252_mod_names() {
+        let bytes = b"name = \"Caf\xE9\"\r\n";
+        let content = decode_mod_descriptor(bytes);
+
+        assert_eq!(
+            field_value(&content, "name").as_deref(),
+            Some("Caf\u{00E9}")
+        );
     }
 
     #[test]
