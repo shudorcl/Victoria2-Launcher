@@ -1,0 +1,34 @@
+gfx/interface/bg_horizontal_slider_120.dds
+gfx/interface/button_player_pause.dds
+gfx/interface/button_player_skip.dds
+gfx/interface/slider_circle_player.dds
+gfx/interface/slider_left_player.dds
+gfx/interface/slider_right_player.dds
+gfx/load_textbg.dds
+interface/Industry Tab Icons.gui.disabled
+interface/ingamelobby.gui
+interface/menubar.gui
+interface/Music Player.gui.disabled
+interface/musicplayer.gfx
+interface/password.gui
+interface/temp_frontend.gui
+interface/topbar.gui
+localisation/creatinecore.csv
+z_CreatineCore/creatinecore.dll
+z_CreatineCore/creatinecore_settings.ini
+z_CreatineCore/dll_Submods/ccore_baltic_personal_patches.dll
+z_CreatineCore/dll_Submods/ccore_baltic_personal_patches.ini
+z_CreatineCore/dll_Submods/ccore_performance_patch.dll
+z_CreatineCore/dll_Submods/ccore_performance_patch.ini
+z_CreatineCore/dll_Submods/ccore_yearly_data_cache.dll
+z_CreatineCore/dll_Submods/ccore_yearly_data_cache.ini
+z_CreatineCore/dll_Submods/How to DLL submod.txt
+z_CreatineCore/dll_Submods/v2dll_country_daily_optimizer.dll
+z_CreatineCore/dll_Submods/v2dll_country_daily_optimizer.ini
+z_CreatineCore/dll_Submods/v2dll_direct.ini
+z_CreatineCore/eventmusic.dll
+z_CreatineCore/settings_explanation.md
+z_CreatineCore/watch/music.txt
+dgVoodoo.conf
+dinput8.dll
+z_How to install.txt

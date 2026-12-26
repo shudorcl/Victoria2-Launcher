@@ -1,0 +1,238 @@
+.cc-link small {
+  margin-left: auto;
+  color: var(--green);
+  font-size: 11px;
+}
+.cc {
+  width: min(880px, 94vw);
+  height: min(780px, 94vh);
+  max-height: 94vh;
+  padding: 24px 28px;
+  background: #161e28;
+  border: 1px solid #3c4855;
+  border-radius: 8px;
+  color: var(--ink);
+  font-size: 13px;
+  box-shadow: 0 25px 90px #0008;
+  color-scheme: dark;
+}
+.cc[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.cc::backdrop {
+  background: #050912bb;
+  backdrop-filter: blur(4px);
+}
+.cc-row,
+.cc-field,
+.cc-route {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.cc-row {
+  justify-content: space-between;
+}
+.cc-row small {
+  margin-left: auto;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  color: var(--muted);
+}
+.cc-tabs {
+  border-bottom: 1px solid var(--line);
+}
+.cc button {
+  flex-shrink: 0;
+}
+.cc button[aria-pressed] {
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+  padding: 10px 14px;
+  text-align: left;
+}
+.cc button[aria-pressed="true"] {
+  background: #7ed95712;
+  color: var(--green);
+  box-shadow: inset 0 -2px var(--green);
+}
+.cc button[aria-pressed]:hover {
+  color: var(--ink);
+}
+.cc p,
+.cc-foot {
+  line-height: 1.5;
+  font-size: 12px;
+  color: #acb8c4;
+  overflow-wrap: anywhere;
+}
+.cc input:not([type="checkbox"], [type="radio"]),
+.cc select {
+  color: var(--ink);
+  background: #101720;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font: inherit;
+  min-width: 0;
+}
+.cc input {
+  accent-color: var(--green);
+}
+.cc input:disabled {
+  opacity: 0.5;
+}
+.cc input[type="checkbox"],
+.cc input[type="radio"] {
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+  cursor: pointer;
+}
+.cc-row input:not([type="checkbox"]) {
+  flex: 1;
+}
+.cc-editor {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border: none;
+  margin: 0;
+  padding: 0;
+  min-height: 0;
+}
+.cc-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 154px 1fr;
+  gap: 14px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.cc nav,
+.cc-fields,
+.cc-download {
+  overflow: auto;
+  scrollbar-color: #414e59 transparent;
+  scrollbar-width: thin;
+}
+.cc nav {
+  display: flex;
+  flex-direction: column;
+}
+.cc nav button[aria-pressed="true"] {
+  box-shadow: inset 2px 0 var(--green);
+}
+.cc-field {
+  border-bottom: 1px solid var(--line);
+  padding: 11px 8px;
+}
+.cc-field label {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.cc-field small {
+  display: block;
+  color: #98a7ba;
+  font-size: 11px;
+  margin-top: 5px;
+}
+.cc-field input:not([type="checkbox"]) {
+  width: 145px;
+}
+.cc-field input[role="switch"] {
+  appearance: none;
+  width: 32px;
+  height: 18px;
+  background: #465361;
+  border-radius: 20px;
+  padding: 3px;
+  flex-shrink: 0;
+}
+.cc-field input[role="switch"]::before {
+  content: "";
+  display: block;
+  width: 12px;
+  height: 12px;
+  background: white;
+  border-radius: 50%;
+}
+.cc-field input[role="switch"]:checked {
+  background: #5b9e41;
+}
+.cc-field input[role="switch"]:checked::before {
+  transform: translateX(14px);
+}
+.cc-foot {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.cc-foot span {
+  flex: 1;
+}
+.cc .cc-warning {
+  color: var(--amber);
+}
+.cc-download {
+  flex: 1;
+  padding-right: 8px;
+}
+.cc-download p,
+.cc-download .cc-row {
+  margin: 8px 0;
+}
+.cc-route {
+  padding: 9px;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.cc-route:has(:checked) {
+  background: #7ed95712;
+}
+.cc-route b {
+  margin-left: auto;
+  color: var(--green);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.cc-route:has(:disabled) b {
+  color: var(--muted);
+}
+.cc-route + .cc-row {
+  padding-top: 10px;
+}
+.cc .launch-button {
+  padding: 10px 15px;
+}
+
+.cc-download > .cc-row:last-child {
+  position: sticky;
+  bottom: 0;
+  background: #161e28;
+  padding: 10px 0 2px;
+  margin: 0;
+  border-top: 1px solid var(--line);
+}
+.cc-foot:has(span:only-child:empty) {
+  display: none;
+}
+.cc-download {
+  scroll-padding-bottom: 58px;
+}
+.cc-download h3 {
+  margin: 6px 0;
+}
+.cc-download .cc-route {
+  padding: 7px;
+}
+.cc .cc-foot {
+  max-height: 110px;
+  overflow: auto;
+}

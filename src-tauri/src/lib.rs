@@ -1,3 +1,4 @@
+mod coremod;
 use encoding_rs::{GBK, UTF_16BE, UTF_16LE, WINDOWS_1252};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -31,6 +32,8 @@ pub struct PlaysetEntry {
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Playset {
+    #[serde(default)]
+    pub core: coremod::Profile,
     pub id: String,
     pub name: String,
     pub description: String,
@@ -61,6 +64,7 @@ impl Default for LauncherState {
             active_playset_id: "default".to_string(),
             mods: Vec::new(),
             playsets: vec![Playset {
+                core: Default::default(),
                 id: "default".to_string(),
                 name: "Default Playset".to_string(),
                 description: "Create a playset, then add the mods you want from the library."
@@ -76,6 +80,8 @@ impl Default for LauncherState {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LaunchRequest {
+    #[serde(default)]
+    pub core: coremod::Profile,
     pub game_root: String,
     pub mod_paths: Vec<String>,
     #[serde(default = "default_locale")]
@@ -528,6 +534,7 @@ fn launch_game(app: AppHandle, request: LaunchRequest) -> Result<u32, String> {
     .collect::<Vec<_>>()
     .join(" ");
     let _ = fs::write(launch_log, command_line);
+    let session = coremod::Launch::prepare(&root, &request.core)?;
     let child = match command.spawn() {
         Ok(child) => child,
         Err(error) => {
@@ -538,7 +545,9 @@ fn launch_game(app: AppHandle, request: LaunchRequest) -> Result<u32, String> {
             });
         }
     };
-    Ok(child.id())
+    let id = child.id();
+    session.track(child);
+    Ok(id)
 }
 
 pub fn run() {
@@ -549,7 +558,13 @@ pub fn run() {
             save_launcher_state,
             detect_game_root,
             scan_mods,
-            launch_game
+            launch_game,
+            coremod::core_info,
+            coremod::save_core,
+            coremod::update::check_core,
+            coremod::update::probe_core,
+            coremod::update::uninstall_core,
+            coremod::update::install_core
         ])
         .run(tauri::generate_context!())
         .expect("error while running Vic2 Launcher");
@@ -678,6 +693,7 @@ user_dir = "DVG" # profile folder
             active_playset_id: "default".to_string(),
             mods: Vec::new(),
             playsets: vec![Playset {
+                core: Default::default(),
                 id: "default".to_string(),
                 name: "默认播放集".to_string(),
                 description: String::new(),

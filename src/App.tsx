@@ -1,3 +1,6 @@
+import { invoke } from "@tauri-apps/api/core";
+import CorePanel from "./components/CorePanel";
+import { defaultProfile, type CoreInfo } from "./coreSettings";
 import {
   closestCenter,
   DndContext,
@@ -79,6 +82,36 @@ function App() {
       .map((entry) => ({ entry, mod: state.mods.find((mod) => mod.id === entry.modId) }))
       .filter((item): item is { entry: PlaysetEntry; mod: ModRecord } => Boolean(item.mod));
   }, [activePlayset, state.mods]);
+
+  const zh = state.locale === "zh-CN";
+  const [panel, setPanel] = useState(false);
+  const [coreInfo, setCoreInfo] = useState<CoreInfo>();
+  const [coreError, setCoreError] = useState("");
+  const profile = activePlayset?.core ?? defaultProfile;
+  const gameRoot = activeGameRoot.trim();
+  const coreMods = JSON.stringify(activeMods.filter(m=>m.entry.enabled).map(m=>m.mod.contentPath));
+  const readCore = () => invoke<CoreInfo>("core_info", {gameRoot,mods:JSON.parse(coreMods)});
+  async function reloadCore() {
+    const next = await readCore();
+    setCoreInfo(next);
+    setCoreError("");
+    return next;
+  }
+  useEffect(() => {
+    setCoreInfo(undefined);
+    setCoreError("");
+    if (!gameRoot) return;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      void readCore().then(next=>{if(active) setCoreInfo(next)})
+        .catch(error=>{if(active) setCoreError(String(error))});
+    },200);
+    return () => {active=false;window.clearTimeout(timer)};
+  }, [gameRoot, coreMods, isLaunching]);
+  const coreLabel = coreInfo?.state === "on" ?
+    (profile.disabled ? (zh?"已停用":"Disabled") : (coreInfo.version ?? (zh?"已识别":"Detected"))) :
+    coreInfo?.state==="missing" ? (zh?"安装":"Install") : coreInfo ? (zh?"需修复":"Repair") :
+    coreError ? (zh?"重试":"Retry") : "…";
 
   const activeDependencyTrees = useMemo(() => {
     if (!activePlayset) return new Map<string, ReturnType<typeof dependencyTreeFor>>();
@@ -229,6 +262,13 @@ function App() {
       setNotice(copy.selectPlaysetAndRoot);
       return;
     }
+    if (coreInfo?.state === "missing" && !profile.disabled && !localStorage.getItem("cc.prompt."+gameRoot)) {
+      localStorage.setItem("cc.prompt."+gameRoot,"1");
+      if(window.confirm(zh ? "此目录尚未安装 CreatineCore。打开安装面板？取消可直接启动游戏。" : "Install CreatineCore? Cancel to launch without it.")){
+        setPanel(true);
+        return;
+      }
+    }
     const enabledMods = activeMods.filter(({ entry }) => entry.enabled).map(({ mod }) => mod);
     const relations = collectDependencyRelations(enabledMods, state.mods, activePlayset.entries);
     if (relations.length > 0) {
@@ -249,10 +289,10 @@ function App() {
     setIsLaunching(true);
     setNotice(copy.launching(modPaths.length));
     try {
-      const pid = await launchGame({ gameRoot: activeGameRoot.trim(), modPaths, locale: state.locale });
+      const pid = await launchGame({ core: profile, gameRoot: activeGameRoot.trim(), modPaths, locale: state.locale });
       setNotice(copy.launched(pid));
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : copy.launchFailed);
+      setNotice(String(error || copy.launchFailed));
     } finally {
       setIsLaunching(false);
     }
@@ -427,6 +467,10 @@ function App() {
           </div>
           <button className="new-playset" onClick={createPlayset}><Plus size={17} />{copy.newPlayset}</button>
           <div className="sidebar-footer">
+            <button className="footer-link cc-link" title={coreError} disabled={!gameRoot || isLaunching}
+              onClick={()=>void reloadCore().then(()=>setPanel(true)).catch(err=>setNotice(String(err)))}>
+              <Sparkles size={16}/> CreatineCore <small>{coreLabel}</small>
+            </button>
             <button className="footer-link"><Settings2 size={17} />{copy.launcherSettings}</button>
             <button className="footer-link"><CircleHelp size={17} />{copy.help}</button>
             <span className="build-number">BUILD 0.1.2 · LOCAL FIRST</span>
@@ -475,6 +519,10 @@ function App() {
           </div>
           <div className="statusbar"><span>{notice}</span><span>{copy.statusSummary(activeMods.filter(({ entry }) => entry.enabled).length, activeMods.length)}</span></div>
         </main>
+        {panel && coreInfo && activePlayset && <CorePanel
+          zh={zh} profile={profile} info={coreInfo} gameRoot={gameRoot} playset={playsetName(activePlayset,copy)}
+          reload={reloadCore} close={()=>setPanel(false)}
+          save={core=>updateActivePlayset(current=>({...current,core}))}/>}
         {dependencyWarning && (
           <DependencyWarningDialog
             relations={dependencyWarning}

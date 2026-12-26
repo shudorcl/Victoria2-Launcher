@@ -44,6 +44,15 @@ Each playset can use a different game directory. A new playset inherits the dire
 - Switch the interface between English and Simplified Chinese.
 - Keep playsets, directories, language, and enabled states locally on the machine.
 
+## CreatineCore
+
+After selecting a game folder, open **CreatineCore → Install & update**. Existing installations load by default. You can skip the first launch installation prompt.
+
+- The panel requests release samples through GitHub and four community proxies. Automatic mode tries available routes in speed order. Manual mode uses only the selected route. A custom HTTPS prefix must accept a full GitHub URL appended to it. Save and retest before selecting it.
+- Download v6.45, check for updates, or import an official RAR. The installer uses Windows `curl.exe` and a RAR-capable `tar.exe` and expects the v6.45 file layout. Archive authenticity is not verified. A proxy can substitute executable DLLs. Use trusted routes, packages and mods only.
+- Folder defaults edit the shared INI. Playset overrides temporarily disable `LOCAL_MOD_CONFIG` and restore the INI after exit. If the launcher closes early, reopening the folder triggers recovery. Disabling the loader leaves UI files and textures in place.
+- Close the game and select **Install & update → Uninstall CreatineCore** to restore the files from before the first deployment. Current files are backed up separately. Keep the `.vic2-cc-backup-*` folders in the game directory. Without an installation record, uninstall moves only the recognized loader and core DLL aside.
+
 ## Expected game directory
 
 ```text

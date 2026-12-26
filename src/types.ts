@@ -15,6 +15,7 @@ export type PlaysetEntry = {
 };
 
 export type Playset = {
+  core?: import('./coreSettings').CoreProfile;
   id: string;
   name: string;
   description: string;
@@ -35,6 +36,7 @@ export type LauncherState = {
 };
 
 export type LaunchRequest = {
+  core: import('./coreSettings').CoreProfile;
   gameRoot: string;
   modPaths: string[];
   locale: Locale;
